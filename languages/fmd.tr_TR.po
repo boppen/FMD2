@@ -270,6 +270,20 @@ msgctxt "frmmain.rs_cancel"
 msgid "Cancel"
 msgstr "İptal"
 
+#: frmmain.rs_chaptercountupdatecancelled
+#, object-pascal-format
+msgid "Chapter count update cancelled (%d saved, %d failed to fetch, %d failed to save)"
+msgstr ""
+
+#: frmmain.rs_chaptercountupdatefinished
+#, object-pascal-format
+msgid "Chapter count update finished (%d saved, %d failed to fetch, %d failed to save)"
+msgstr ""
+
+#: frmmain.rs_chaptercountupdatesaveerror
+msgid "Could not save the chapter count update. See the log for details."
+msgstr ""
+
 #: frmmain.rs_checking
 msgctxt "frmmain.rs_checking"
 msgid "Checking..."
@@ -496,6 +510,10 @@ msgstr ""
 msgid "Loading ..."
 msgstr "Yükleniyor ..."
 
+#: frmmain.rs_mangalistdownloadpending
+msgid "List download available after refresh"
+msgstr ""
+
 #: frmmain.rs_modeall
 #, object-pascal-format
 msgid "Mode: Show all (%d)"
@@ -545,6 +563,10 @@ msgstr ""
 msgid "Revision"
 msgstr ""
 
+#: frmmain.rs_savingchaptercountupdate
+msgid "Saving updated chapter counts"
+msgstr ""
+
 #: frmmain.rs_selected
 #, object-pascal-format
 msgid "Selected: %d"
@@ -566,6 +588,11 @@ msgstr ""
 #: frmmain.rs_today
 msgid "Today"
 msgstr "Bugün"
+
+#: frmmain.rs_updatingchaptercounts
+#, object-pascal-format
+msgid "Updating chapter counts (%d/%d)"
+msgstr ""
 
 #: frmmain.rs_version
 msgid "Version"
@@ -851,9 +878,10 @@ msgid "Module Name"
 msgstr ""
 
 #: tformcheckmodules.vtmodules.header.columns[2].text
+#, fuzzy
 msgctxt "tformcheckmodules.vtmodules.header.columns[2].text"
 msgid "Filename"
-msgstr ""
+msgstr "Dosya adı"
 
 #: tformcheckmodules.vtmodules.header.columns[3].text
 msgid "CheckSite"
@@ -2367,6 +2395,10 @@ msgstr "İndirme Kutusunu göster"
 msgid "Stop all"
 msgstr "Tümünü durdur"
 
+#: tmainform.mncancelchaptercountupdate.caption
+msgid "Cancel chapter count update"
+msgstr ""
+
 #: tmainform.mndownload1click.caption
 msgid "Download all lists from FMD server at once"
 msgstr "Tüm listeleri tek seferde FMD sunucudan indir"
@@ -2397,6 +2429,10 @@ msgstr "Manga listesini FMD sunucudan indir"
 msgctxt "TMAINFORM.MNUPDATELIST.CAPTION"
 msgid "Update manga list"
 msgstr "Manga listesini güncelle"
+
+#: tmainform.mnupdatelistedchaptercounts.caption
+msgid "Update chapter counts for all listed manga"
+msgstr ""
 
 #: tmainform.rball.caption
 msgid "Have all genre checked"

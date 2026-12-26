@@ -52,7 +52,7 @@ const
 {$ENDIF}
 
 type
-  size_t = Cardinal;
+  size_t = NativeUInt;
   Psize_t = ^size_t;
 
 const

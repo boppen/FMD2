@@ -43,6 +43,10 @@ type
     property Module: Pointer read FModule write SetModule;
   end;
 
+function UpdateStoredMangaInfo(const ADataProcess: TDBDataProcess;
+  const ALink, AWebsite: String; const AInfo: TBaseMangaInfo;
+  const AKeepChapterCount: Boolean = False): Boolean;
+
 var
   options: TStringList;
 
@@ -50,6 +54,15 @@ implementation
 
 uses
   Dialogs, WebsiteModules, uUpdateThread;
+
+function UpdateStoredMangaInfo(const ADataProcess: TDBDataProcess;
+  const ALink, AWebsite: String; const AInfo: TBaseMangaInfo;
+  const AKeepChapterCount: Boolean): Boolean;
+begin
+  with AInfo do
+    Result := ADataProcess.UpdateData(Title, AltTitles, ALink, Authors, Artists,
+      Genres, Status, Summary, NumChapter, AWebsite, AKeepChapterCount);
+end;
 
 { TMangaInformation }
 
@@ -207,11 +220,14 @@ begin
 end;
 
 procedure TMangaInformation.SyncInfoToData(const ADataProcess: TDBDataProcess);
+var
+  Info: TBaseMangaInfo;
 begin
   if Assigned(ADataProcess) then
-    with MangaInfo do
-      ADataProcess.UpdateData(Title, AltTitles, Link, Authors, Artists, Genres, Status, Summary,
-        NumChapter, ModuleID);
+  begin
+    GetBaseMangaInfo(MangaInfo, Info);
+    UpdateStoredMangaInfo(ADataProcess, MangaInfo.Link, MangaInfo.ModuleID, Info);
+  end;
 end;
 
 procedure TMangaInformation.AddInfoToData(const ATitle, ALink: String; const ADataProcess: TDBDataProcess);

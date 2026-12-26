@@ -23,9 +23,9 @@ type
     Expression,
     InputString: PAnsiChar;
     InputLength,
-    ExpressionLength,
-    StartOffset,
-    ErrorOffset: Cardinal;
+    ExpressionLength: size_t;
+    StartOffset: Cardinal;
+    ErrorOffset: PCRE2_SIZE;
     ErrorCode: Integer;
     MatchData: ppcre2_match_data_8;
     MatchCount: Integer;
@@ -201,15 +201,15 @@ function re_gsub(L: Plua_State): Integer; cdecl;
 var
   RE: TLuaPCRE2Engine;
   result_string: String;
-  result_length: Cardinal;
+  result_length: size_t;
   replacement: PAnsiChar;
-  replacement_length: Cardinal;
+  replacement_length: size_t;
 
   procedure doSubstitute;
   begin
     RE.ErrorCode := pcre2_substitute_8(RE.re, RE.InputString, RE.InputLength,
       RE.StartOffset, PCRE2_GSUB_OPTIONS, nil, nil, replacement, replacement_length,
-      PAnsiChar(result_string), @result_length);
+      PPCRE2_UCHAR8(result_string), @result_length);
     if RE.ErrorCode = PCRE2_ERROR_NOMEMORY then
     begin
       SetLength(result_string, result_length);

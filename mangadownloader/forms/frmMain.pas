@@ -229,6 +229,8 @@ type
     tmStartup: TTimer;
     tmAnimateMangaInfo: TTimer;
     tmCheckFavorites: TTimer;
+    tmMangaListRefresh: TTimer;
+    tmMangaListRefreshStatus: TTimer;
     tmRefreshDownloadsInfo: TTimer;
     tsWebsiteAdvanced: TTabSheet;
     tsWebsiteSelection: TTabSheet;
@@ -383,6 +385,8 @@ type
     miMangaListDownloadAll: TMenuItem;
     miMangaListViewInfos: TMenuItem;
     mnUpdateList: TMenuItem;
+    mnUpdateListedChapterCounts: TMenuItem;
+    mnCancelChapterCountUpdate: TMenuItem;
     mnUpdateDownFromServer: TMenuItem;
     miDownloadMergeCompleted: TMenuItem;
     miFavoritesOpenFolder: TMenuItem;
@@ -560,6 +564,8 @@ type
     procedure tbWebsitesSelectAllClick(Sender: TObject);
     procedure tbWebsitesUnselectAllClick(Sender: TObject);
     procedure tmAnimateMangaInfoTimer(Sender: TObject);
+    procedure tmMangaListRefreshTimer(Sender: TObject);
+    procedure tmMangaListRefreshStatusTimer(Sender: TObject);
     procedure tmCheckFavoritesTimer(Sender: TObject);
     procedure tmExitCommandTimer(Sender: TObject);
     procedure tmRefreshDownloadsInfoStartTimer(Sender: TObject);
@@ -618,6 +624,8 @@ type
     procedure mnUpdate1ClickClick(Sender: TObject);
     procedure mnUpdateDownFromServerClick(Sender: TObject);
     procedure mnUpdateListClick(Sender: TObject);
+    procedure mnUpdateListedChapterCountsClick(Sender: TObject);
+    procedure mnCancelChapterCountUpdateClick(Sender: TObject);
     procedure pcMainChange(Sender: TObject);
     procedure pmDownloadPopup(Sender: TObject);
     procedure pmEditURLPopup(Sender: TObject);
@@ -715,6 +723,13 @@ type
     procedure DisableAddToFavorites(const AModule: Pointer);
   private
     PrevWindowState: TWindowState;
+    FMangaListRefresh: TMangaListRefreshThread;
+    FMangaListRefreshPanel: TStatusPanel;
+    FOfferMangaListDownload: Boolean;
+    function CanRefreshListedChapterCounts: Boolean;
+    function CanFinishMangaListRefresh: Boolean;
+    procedure FinishMangaListRefresh(const ARefreshView: Boolean);
+    procedure OfferMissingMangaListDownload(Data: PtrInt);
     procedure vtDownloadMoveItems(NextIndex : Cardinal; Mode : TDropMode);
   protected
     procedure FMDInstanceReceiveMsg(Sender: TObject);
@@ -889,23 +904,6 @@ type
     procedure NewSearch(const ASearchStr: String);
   end;
 
-  PMangaInfoData = ^TMangaInfoData;
-
-  TMangaInfoData = record
-    Module: Pointer;
-    Link,
-    Title,
-    AltTitles,
-    TitleFormat,
-    Authors,
-    Artists,
-    Genres,
-    Status,
-    Summary: String;
-    NumChapter,
-    JDN: Integer;
-  end;
-
 var
   MainForm: TMainForm;
   TimerBackupInterval: Integer = 10;
@@ -969,6 +967,12 @@ resourcestring
   RS_DlgUpdaterWantToUpdateDB = 'Do you want to download manga list from FMD server?';
   RS_DlgRemoveFinishTasks = 'Are you sure you want to delete all finished tasks?';
   RS_DlgCannotGetMangaInfo = 'Cannot get manga info. Please check your internet connection and try it again.';
+  RS_UpdatingChapterCounts = 'Updating chapter counts (%d/%d)';
+  RS_SavingChapterCountUpdate = 'Saving updated chapter counts';
+  RS_ChapterCountUpdateFinished = 'Chapter count update finished (%d saved, %d failed to fetch, %d failed to save)';
+  RS_ChapterCountUpdateCancelled = 'Chapter count update cancelled (%d saved, %d failed to fetch, %d failed to save)';
+  RS_ChapterCountUpdateSaveError = 'Could not save the chapter count update. See the log for details.';
+  RS_MangaListDownloadPending = 'List download available after refresh';
   RS_DlgCannotConnectToServer = 'Cannot connect to the server.';
   RS_DlgSplitDownload = 'Split download';
   RS_DlgDownloadCount = 'Download count:';
@@ -1447,6 +1451,10 @@ begin
     miDownloadDeleteCompletedClick(nil);
 
   isExiting := True;
+  tmMangaListRefresh.Enabled := False;
+  tmMangaListRefreshStatusTimer(nil);
+  if Assigned(FMangaListRefresh) and not FMangaListRefresh.Finished then
+    FMangaListRefresh.Cancel;
 
   {$ifdef windows}
   if Assigned(PrevWndProc) then
@@ -1476,6 +1484,7 @@ begin
   if isUpdating then updateList.WaitFor;
   if Assigned(DBUpdaterThread) then DBUpdaterThread.WaitFor;
   if Assigned(SelfUpdaterThread) then SelfUpdaterThread.WaitFor;
+  FinishMangaListRefresh(False);
 
   Timer1Hour.Enabled := False;
   TimerBackup.Enabled := False;
@@ -2892,8 +2901,15 @@ var
   button: TControl;
   lowerLeft: TPoint;
 begin
-  pmUpdate.Items[0].Enabled := True;
-  pmUpdate.Items[3].Enabled := True;
+  mnUpdateList.Enabled := not Assigned(FMangaListRefresh);
+  mnUpdate1Click.Enabled := mnUpdateList.Enabled;
+  mnUpdateDownFromServer.Enabled := mnUpdateList.Enabled;
+  mnDownload1Click.Enabled := mnUpdateList.Enabled;
+  mnUpdateListedChapterCounts.Visible := not Assigned(FMangaListRefresh);
+  mnUpdateListedChapterCounts.Enabled := CanRefreshListedChapterCounts;
+  mnCancelChapterCountUpdate.Visible := Assigned(FMangaListRefresh);
+  mnCancelChapterCountUpdate.Enabled := Assigned(FMangaListRefresh) and
+    not (FMangaListRefresh.Finished or FMangaListRefresh.IsTerminated);
   if Sender is TControl then
   begin
     button := TControl(Sender);
@@ -3002,6 +3018,7 @@ begin
   if cbSelectManga.ItemIndex < 0 then Exit;
   if currentWebsite <> Pointer(cbSelectManga.Items.Objects[cbSelectManga.ItemIndex]) then
   begin
+    FOfferMangaListDownload := False;
     currentWebsite := cbSelectManga.Items.Objects[cbSelectManga.ItemIndex];
     settingsfile.WriteString('form', 'SelectManga', TModuleContainer(currentWebsite).ID);
     vtMangaList.Clear;
@@ -3013,9 +3030,16 @@ begin
     lbMode.Caption := Format(RS_ModeAll, [0]);
     if DBDataFileExist(TModuleContainer(currentWebsite).ID) then
       OpenDataDB(TModuleContainer(currentWebsite).ID)
-    else
-    if cbOptionShowDownloadMangalistDialog.Checked then
-      mnUpdateDownFromServerClick(mnUpdateDownFromServer);
+    else if cbOptionShowDownloadMangalistDialog.Checked then
+    begin
+      if Assigned(FMangaListRefresh) then
+      begin
+        FOfferMangaListDownload := True;
+        lbMode.Caption := RS_MangaListDownloadPending;
+      end
+      else
+        mnUpdateDownFromServerClick(mnUpdateDownFromServer);
+    end;
   end;
 end;
 
@@ -3790,6 +3814,7 @@ end;
 
 procedure TMainForm.mnDownload1ClickClick(Sender: TObject);
 begin
+  if Assigned(FMangaListRefresh) then Exit;
   if cbSelectManga.Items.Count = 0 then Exit;
   if DBUpdaterThread <> nil then
   begin
@@ -3825,6 +3850,7 @@ var
   i, j, c_list_count, in_list_count: Integer;
   in_list: Boolean;
 begin
+  if Assigned(FMangaListRefresh) then Exit;
   if cbSelectManga.Items.Count = 0 then Exit;
   if (not isUpdating) then
   begin
@@ -3867,6 +3893,7 @@ end;
 
 procedure TMainForm.mnUpdateDownFromServerClick(Sender: TObject);
 begin
+  if Assigned(FMangaListRefresh) then Exit;
   if cbSelectManga.ItemIndex < 0 then Exit;
   if DBUpdaterThread <> nil then
   begin
@@ -3885,6 +3912,7 @@ var
   m: TModuleContainer;
   i: Integer;
 begin
+  if Assigned(FMangaListRefresh) then Exit;
   if cbSelectManga.ItemIndex < 0 then
   begin
     Exit;
@@ -3907,6 +3935,211 @@ begin
         Exit;
       end;
     updateList.websites.AddObject(m.Name, m);
+  end;
+end;
+
+function TMainForm.CanRefreshListedChapterCounts: Boolean;
+begin
+  Result := not (isExiting or Assigned(FMangaListRefresh) or isUpdating or Assigned(DBUpdaterThread) or
+    Assigned(OpenDBThread) or Assigned(SearchDBThread)) and
+    Assigned(dataProcess) and dataProcess.Table.Active and (vtMangaList.RootNodeCount > 0);
+end;
+
+function TMainForm.CanFinishMangaListRefresh: Boolean;
+begin
+  Result := Assigned(FMangaListRefresh) and FMangaListRefresh.Finished and
+    not (isExiting or Assigned(OpenDBThread) or Assigned(SearchDBThread) or Assigned(GetInfosThread));
+end;
+
+procedure TMainForm.mnCancelChapterCountUpdateClick(Sender: TObject);
+begin
+  if Assigned(FMangaListRefresh) and not (FMangaListRefresh.Finished or FMangaListRefresh.IsTerminated) then
+    FMangaListRefresh.Cancel;
+end;
+
+procedure TMainForm.mnUpdateListedChapterCountsClick(Sender: TObject);
+var
+  Items: TMangaListRefreshItems;
+  Node: PVirtualNode;
+  Data: PMangaInfoData;
+  Count: Integer;
+begin
+  if not CanRefreshListedChapterCounts then Exit;
+
+  SetLength(Items, vtMangaList.RootNodeCount);
+  Count := 0;
+  Node := vtMangaList.GetFirstVisible;
+  while Assigned(Node) do
+  begin
+    Data := vtMangaList.GetNodeData(Node);
+    if Assigned(Data) and Assigned(Data^.Module) and (Data^.Link <> '') then
+    begin
+      Items[Count] := MangaListRefreshItem(Data^);
+      Inc(Count);
+    end;
+    Node := vtMangaList.GetNextVisible(Node);
+  end;
+  if Count = 0 then Exit;
+  SetLength(Items, Count);
+
+  tmMangaListRefreshStatus.Enabled := False;
+  if not Assigned(FMangaListRefreshPanel) then
+    FMangaListRefreshPanel := sbMain.Panels.Add;
+  FMangaListRefresh := TMangaListRefreshThread.Create(Items);
+  FMangaListRefresh.Start;
+  tmMangaListRefresh.Enabled := True;
+  tmMangaListRefreshTimer(nil);
+end;
+
+procedure TMainForm.tmMangaListRefreshTimer(Sender: TObject);
+begin
+  if not Assigned(FMangaListRefresh) then
+  begin
+    tmMangaListRefresh.Enabled := False;
+    Exit;
+  end;
+  if not FMangaListRefresh.Finished then
+  begin
+    FMangaListRefreshPanel.Text := Format(RS_UpdatingChapterCounts,
+      [FMangaListRefresh.Processed, FMangaListRefresh.Count]);
+    Exit;
+  end;
+
+  FMangaListRefreshPanel.Text := RS_SavingChapterCountUpdate;
+  if CanFinishMangaListRefresh then FinishMangaListRefresh(True);
+end;
+
+procedure TMainForm.tmMangaListRefreshStatusTimer(Sender: TObject);
+begin
+  tmMangaListRefreshStatus.Enabled := False;
+  FreeAndNil(FMangaListRefreshPanel);
+end;
+
+procedure TMainForm.OfferMissingMangaListDownload(Data: PtrInt);
+begin
+  if isExiting or Assigned(FMangaListRefresh) or not FOfferMangaListDownload then Exit;
+  FOfferMangaListDownload := False;
+  if not Assigned(currentWebsite) then Exit;
+
+  if DBDataFileExist(TModuleContainer(currentWebsite).ID) then
+    OpenDataDB(TModuleContainer(currentWebsite).ID)
+  else
+  begin
+    lbMode.Caption := Format(RS_ModeAll, [0]);
+    if cbOptionShowDownloadMangalistDialog.Checked then
+      mnUpdateDownFromServerClick(mnUpdateDownFromServer);
+  end;
+end;
+
+procedure TMainForm.FinishMangaListRefresh(const ARefreshView: Boolean);
+var
+  ViewChanged: Boolean;
+  Selected: TStringList;
+  FocusedKey, TopKey, Key: String;
+  Node, RestoredTopNode: PVirtualNode;
+  Saved, FetchFailed, SaveFailed, PreviousOffsetY, PreviousOffsetX, SelectedIndex: Integer;
+
+  function RowKey(const ANode: PVirtualNode): String;
+  var
+    Data: PMangaInfoData;
+  begin
+    Result := '';
+    if not Assigned(ANode) then Exit;
+    vtMangaList.ValidateNode(ANode, False);
+    Data := vtMangaList.GetNodeData(ANode);
+    if Assigned(Data) and Assigned(Data^.Module) and (Data^.Link <> '') then
+      Result := TModuleContainer(Data^.Module).ID + #1 + Data^.Link;
+  end;
+
+begin
+  if not Assigned(FMangaListRefresh) then Exit;
+  tmMangaListRefresh.Enabled := False;
+  Selected := nil;
+  try
+    try
+      FMangaListRefresh.WaitFor;
+      if ARefreshView then
+      begin
+        Selected := TStringList.Create;
+        Selected.Sorted := True;
+        Selected.CaseSensitive := True;
+        FocusedKey := RowKey(vtMangaList.FocusedNode);
+        TopKey := RowKey(vtMangaList.TopNode);
+        PreviousOffsetY := vtMangaList.OffsetY;
+        PreviousOffsetX := vtMangaList.OffsetX;
+        Node := vtMangaList.GetFirstSelected;
+        while Assigned(Node) do
+        begin
+          Key := RowKey(Node);
+          if Key <> '' then Selected.Add(Key);
+          Node := vtMangaList.GetNextSelected(Node);
+        end;
+      end;
+
+      Saved := FMangaListRefresh.SaveResults(dataProcess, ViewChanged, SaveFailed);
+      if not ARefreshView then Exit;
+
+      if ViewChanged then
+      begin
+        vtMangaList.BeginUpdate;
+        try
+          dataProcess.Refresh(True);
+          vtMangaList.Clear;
+          vtMangaList.RootNodeCount := dataProcess.RecordCount;
+          UpdateVtMangaListFilterStatus;
+
+          RestoredTopNode := nil;
+          Node := vtMangaList.GetFirstVisible;
+          while Assigned(Node) and ((Selected.Count > 0) or (FocusedKey <> '') or (TopKey <> '')) do
+          begin
+            Key := RowKey(Node);
+            if Selected.Find(Key, SelectedIndex) then
+            begin
+              vtMangaList.Selected[Node] := True;
+              Selected.Delete(SelectedIndex);
+            end;
+            if (FocusedKey <> '') and (Key = FocusedKey) then
+            begin
+              vtMangaList.FocusedNode := Node;
+              FocusedKey := '';
+            end;
+            if (TopKey <> '') and (Key = TopKey) then
+            begin
+              RestoredTopNode := Node;
+              TopKey := '';
+            end;
+            Node := vtMangaList.GetNextVisible(Node);
+          end;
+        finally
+          vtMangaList.EndUpdate;
+        end;
+        if Assigned(RestoredTopNode) then
+          vtMangaList.TopNode := RestoredTopNode
+        else
+          vtMangaList.OffsetY := PreviousOffsetY;
+        vtMangaList.OffsetX := PreviousOffsetX;
+      end;
+
+      FetchFailed := FMangaListRefresh.Processed - Saved - SaveFailed;
+      if FMangaListRefresh.IsTerminated then
+        FMangaListRefreshPanel.Text := Format(RS_ChapterCountUpdateCancelled, [Saved, FetchFailed, SaveFailed])
+      else
+        FMangaListRefreshPanel.Text := Format(RS_ChapterCountUpdateFinished, [Saved, FetchFailed, SaveFailed]);
+    except
+      on E: Exception do
+      begin
+        Logger.SendException(ClassName + '.FinishMangaListRefresh', E);
+        if ARefreshView then FMangaListRefreshPanel.Text := RS_ChapterCountUpdateSaveError;
+      end;
+    end;
+  finally
+    Selected.Free;
+    FreeAndNil(FMangaListRefresh);
+  end;
+  if ARefreshView then
+  begin
+    tmMangaListRefreshStatus.Enabled := True;
+    if FOfferMangaListDownload then Application.QueueAsyncCall(@OfferMissingMangaListDownload, 0);
   end;
 end;
 
@@ -5647,11 +5880,17 @@ procedure TMainForm.ViewMangaInfo(const AModule: Pointer; const ALink, ATitle,
 var
   fav: TFavoriteContainer;
   fp: TFontParams;
+  MangaLink, MangaTitle: String;
+  MangaListNode: PVirtualNode;
+  Data: PMangaInfoData;
 begin
   if (ALink = '') or (AModule = nil) then
   begin
     Exit;
   end;
+  MangaLink := ALink;
+  MangaTitle := ATitle;
+  MangaListNode := AMangaListNode;
 
   // terminate exisiting getmangainfo thread
   if Assigned(GetInfosThread) then
@@ -5663,8 +5902,21 @@ begin
     end;
   end;
 
+  // Give completed bulk work a turn before starting another interactive fetch.
+  if CanFinishMangaListRefresh then
+  begin
+    FinishMangaListRefresh(True);
+    if Assigned(MangaListNode) then
+    begin
+      MangaListNode := vtMangaList.FocusedNode;
+      Data := vtMangaList.GetNodeData(MangaListNode);
+      if not Assigned(Data) or (Data^.Module <> AModule) or (Data^.Link <> MangaLink) then
+        MangaListNode := nil;
+    end;
+  end;
+
   // set the UI
-  edURL.Text := FillHost(TModuleContainer(AModule).RootURL, ALink);
+  edURL.Text := FillHost(TModuleContainer(AModule).RootURL, MangaLink);
   pcMain.ActivePage := tsInformation;
   imCover.Picture.Assign(nil);
 
@@ -5696,7 +5948,7 @@ begin
 
   DisableAddToFavorites(AModule);
   //check if manga already in FavoriteManager list
-  fav := FavoriteManager.LocateMangaByLink(TModuleContainer(AModule).ID, ALink);
+  fav := FavoriteManager.LocateMangaByLink(TModuleContainer(AModule).ID, MangaLink);
   if fav <> nil then
   begin
     btAddToFavorites.Enabled := False;
@@ -5708,14 +5960,14 @@ begin
   end;
 
   // start the thread
-  GetInfosThread := TGetMangaInfosThread.Create(AModule, ALink, AMangaListNode);
+  GetInfosThread := TGetMangaInfosThread.Create(AModule, MangaLink, MangaListNode);
   if (ASender = miDownloadViewMangaInfo) or (ASender = miFavoritesViewInfos) then
   begin
     GetInfosThread.Title := ''; // retrieve the original title so custom rename can remove them
   end
   else
   begin
-    GetInfosThread.Title := ATitle;
+    GetInfosThread.Title := MangaTitle;
   end;
 
   GetInfosThread.Start;

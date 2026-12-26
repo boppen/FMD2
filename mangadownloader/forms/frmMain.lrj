@@ -345,6 +345,8 @@
 {"hash":78392485,"name":"tmainform.mimangalistdelete.caption","sourcebytes":[68,101,108,101,116,101],"value":"Delete"},
 {"hash":175694497,"name":"tmainform.mihighlightnewmanga.caption","sourcebytes":[72,105,103,104,108,105,103,104,116,32,110,101,119,32,109,97,110,103,97],"value":"Highlight new manga"},
 {"hash":119443044,"name":"tmainform.mnupdatelist.caption","sourcebytes":[85,112,100,97,116,101,32,109,97,110,103,97,32,108,105,115,116],"value":"Update manga list"},
+{"hash":51761153,"name":"tmainform.mnupdatelistedchaptercounts.caption","sourcebytes":[85,112,100,97,116,101,32,99,104,97,112,116,101,114,32,99,111,117,110,116,115,32,102,111,114,32,97,108,108,32,108,105,115,116,101,100,32,109,97,110,103,97],"value":"Update chapter counts for all listed manga"},
+{"hash":190606997,"name":"tmainform.mncancelchaptercountupdate.caption","sourcebytes":[67,97,110,99,101,108,32,99,104,97,112,116,101,114,32,99,111,117,110,116,32,117,112,100,97,116,101],"value":"Cancel chapter count update"},
 {"hash":127860802,"name":"tmainform.mnupdatedownfromserver.caption","sourcebytes":[68,111,119,110,108,111,97,100,32,109,97,110,103,97,32,108,105,115,116,32,102,114,111,109,32,70,77,68,32,115,101,114,118,101,114],"value":"Download manga list from FMD server"},
 {"hash":164591397,"name":"tmainform.mnupdate1click.caption","sourcebytes":[85,112,100,97,116,101,32,97,108,108,32,108,105,115,116,115,32,97,116,32,111,110,99,101],"value":"Update all lists at once"},
 {"hash":175569717,"name":"tmainform.mndownload1click.caption","sourcebytes":[68,111,119,110,108,111,97,100,32,97,108,108,32,108,105,115,116,115,32,102,114,111,109,32,70,77,68,32,115,101,114,118,101,114,32,97,116,32,111,110,99,101],"value":"Download all lists from FMD server at once"},

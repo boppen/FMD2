@@ -270,6 +270,20 @@ msgctxt "frmmain.rs_cancel"
 msgid "Cancel"
 msgstr "Cancel"
 
+#: frmmain.rs_chaptercountupdatecancelled
+#, object-pascal-format
+msgid "Chapter count update cancelled (%d saved, %d failed to fetch, %d failed to save)"
+msgstr "Chapter count update cancelled (%d saved, %d failed to fetch, %d failed to save)"
+
+#: frmmain.rs_chaptercountupdatefinished
+#, object-pascal-format
+msgid "Chapter count update finished (%d saved, %d failed to fetch, %d failed to save)"
+msgstr "Chapter count update finished (%d saved, %d failed to fetch, %d failed to save)"
+
+#: frmmain.rs_chaptercountupdatesaveerror
+msgid "Could not save the chapter count update. See the log for details."
+msgstr "Could not save the chapter count update. See the log for details."
+
 #: frmmain.rs_checking
 msgctxt "frmmain.rs_checking"
 msgid "Checking..."
@@ -500,6 +514,10 @@ msgstr ""
 msgid "Loading ..."
 msgstr "Loading ..."
 
+#: frmmain.rs_mangalistdownloadpending
+msgid "List download available after refresh"
+msgstr "List download available after refresh"
+
 #: frmmain.rs_modeall
 #, object-pascal-format
 msgid "Mode: Show all (%d)"
@@ -549,6 +567,10 @@ msgstr ""
 msgid "Revision"
 msgstr "Revision"
 
+#: frmmain.rs_savingchaptercountupdate
+msgid "Saving updated chapter counts"
+msgstr "Saving updated chapter counts"
+
 #: frmmain.rs_selected
 #, object-pascal-format
 msgid "Selected: %d"
@@ -570,6 +592,11 @@ msgstr "This month"
 #: frmmain.rs_today
 msgid "Today"
 msgstr "Today"
+
+#: frmmain.rs_updatingchaptercounts
+#, object-pascal-format
+msgid "Updating chapter counts (%d/%d)"
+msgstr "Updating chapter counts (%d/%d)"
 
 #: frmmain.rs_version
 msgid "Version"
@@ -2378,6 +2405,10 @@ msgstr "Show Drop Box"
 msgid "Stop all"
 msgstr "Stop all"
 
+#: tmainform.mncancelchaptercountupdate.caption
+msgid "Cancel chapter count update"
+msgstr "Cancel chapter count update"
+
 #: tmainform.mndownload1click.caption
 msgid "Download all lists from FMD server at once"
 msgstr "Download all lists from FMD server at once"
@@ -2408,6 +2439,10 @@ msgstr "Download manga list from FMD server"
 msgctxt "TMAINFORM.MNUPDATELIST.CAPTION"
 msgid "Update manga list"
 msgstr "Update manga list"
+
+#: tmainform.mnupdatelistedchaptercounts.caption
+msgid "Update chapter counts for all listed manga"
+msgstr "Update chapter counts for all listed manga"
 
 #: tmainform.rball.caption
 msgid "Have all genre checked"

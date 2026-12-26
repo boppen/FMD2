@@ -1,6 +1,6 @@
 @ECHO OFF
 REM lazbuild must be in path LAZ_DIR or set it here
-REM SET LAZ_DIR=C:\lazarus
+SET LAZ_DIR=C:\lazarus
 SET lazbuild="%LAZ_DIR%\lazbuild"
 TITLE=FMD Release
 SET cdir=%CD%
@@ -15,12 +15,12 @@ ECHO ^{>%update_file%
 ECHO   "_comment": "automatically build with make_release_win.bat",>>%update_file%
 
 IF "%arg1%"=="release" (
-  CALL :makerelease i386-win32 Win32 Win32 --no-write-project
-  ECHO   ,>>%update_file%
+REM  CALL :makerelease i386-win32 Win32 Win32 --no-write-project
+REM    ECHO   ,>>%update_file%
   CALL :makerelease x86_64-win64 Win64 Win64 --no-write-project
 ) ELSE (
-  CALL :makerelease i386-win32 Win32 "Win32 Debug" --no-write-project
-  ECHO   ,>>%update_file%
+  REM CALL :makerelease i386-win32 Win32 "Win32 Debug" --no-write-project
+REM    ECHO   ,>>%update_file%
   CALL :makerelease x86_64-win64 Win64 "Win64 Debug" --no-write-project
 )
 ECHO ^}>>%update_file%

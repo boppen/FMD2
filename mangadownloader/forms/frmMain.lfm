@@ -5514,7 +5514,7 @@ object MainForm: TMainForm
         Width = 195
       end    
       item
-        Width = 100
+        Width = 150
       end>
     PopupMenu = pmSbMain
     SimplePanel = False
@@ -5836,6 +5836,15 @@ object MainForm: TMainForm
     object mnUpdateList: TMenuItem
       Caption = 'Update manga list'
       OnClick = mnUpdateListClick
+    end
+    object mnUpdateListedChapterCounts: TMenuItem
+      Caption = 'Update chapter counts for all listed manga'
+      OnClick = mnUpdateListedChapterCountsClick
+    end
+    object mnCancelChapterCountUpdate: TMenuItem
+      Caption = 'Cancel chapter count update'
+      OnClick = mnCancelChapterCountUpdateClick
+      Visible = False
     end
     object mnUpdateDownFromServer: TMenuItem
       Caption = 'Download manga list from FMD server'
@@ -6565,6 +6574,20 @@ object MainForm: TMainForm
     Interval = 48
     OnTimer = tmAnimateMangaInfoTimer
     Left = 184
+    Top = 608
+  end
+  object tmMangaListRefresh: TTimer
+    Enabled = False
+    Interval = 250
+    OnTimer = tmMangaListRefreshTimer
+    Left = 712
+    Top = 608
+  end
+  object tmMangaListRefreshStatus: TTimer
+    Enabled = False
+    Interval = 7000
+    OnTimer = tmMangaListRefreshStatusTimer
+    Left = 736
     Top = 608
   end
   object tmRefreshDownloadsInfo: TTimer

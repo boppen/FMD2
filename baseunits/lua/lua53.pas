@@ -155,7 +155,7 @@ type
    lua_Number   = Double;
    Plua_Number  = ^lua_Number;
 
-   size_t = Cardinal;
+   size_t = NativeUInt;
    Psize_t = ^size_t;
 
    Plua_State = Pointer;

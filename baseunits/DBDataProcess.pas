@@ -106,9 +106,10 @@ type
     function AddData(Const Title, AltTitles, Link, Authors, Artists, Genres, Status, Summary: String;
       NumChapter: Integer; JDN: TDateTime): Boolean; overload; inline;
     function UpdateData(Const Title, AltTitles, Link, Authors, Artists, Genres, Status, Summary: String;
-      NumChapter: Integer; AWebsite: String = ''): Boolean;
+      NumChapter: Integer; AWebsite: String = ''; AKeepChapterCount: Boolean = False): Boolean;
     function DeleteData(const RecIndex: Integer): Boolean;
     procedure Commit;
+    function TryCommit: Boolean;
     procedure Rollback;
     procedure RemoveFilter;
     procedure Sort;
@@ -1133,7 +1134,8 @@ begin
 end;
 
 function TDBDataProcess.UpdateData(const Title, AltTitles, Link, Authors, Artists, Genres,
-  Status, Summary: String; NumChapter: Integer; AWebsite: String): Boolean;
+  Status, Summary: String; NumChapter: Integer; AWebsite: String;
+  AKeepChapterCount: Boolean): Boolean;
 var
   sql: String;
 begin
@@ -1161,11 +1163,12 @@ begin
            ', "artists"=' + QuotedStr(Artists) +
            ', "genres"=' + QuotedStr(Genres) +
            ', "status"=' + QuotedStr(Status) +
-           ', "summary"=' + QuotedStr(Summary) +
-           ', "numchapter"=' + QuotedStr(IntToStr(NumChapter)) +
-           ' WHERE ("link"=' + QuotedStr(Link) + ');';
+           ', "summary"=' + QuotedStr(Summary);
+    if not AKeepChapterCount then
+      sql += ', "numchapter"=' + QuotedStr(IntToStr(NumChapter));
+    sql += ' WHERE ("link"=' + QuotedStr(Link) + ');';
     FConn.ExecuteDirect(sql);
-    Result := True;
+    Result := sqlite3_changes(FConn.Handle) > 0;
   except
     on E: Exception do
       SendLogException(ClassName + '[' + Website + '].UpdateData.Error!' + LineEnding + sql, E);
@@ -1189,27 +1192,35 @@ begin
 end;
 
 procedure TDBDataProcess.Commit;
+begin
+  TryCommit;
+end;
+
+function TDBDataProcess.TryCommit: Boolean;
 var
   queryactive: Boolean;
 begin
-  if FConn.Connected then
-  begin
-    try
-      queryactive := FQuery.Active;
-      if FQuery.Active then
-      begin
-        FQuery.Close;
-      end;
+  Result := False;
+  if not FConn.Connected then Exit;
 
-      FTrans.CommitRetaining;
-      if FQuery.Active <> queryactive then
-      begin
-        FQuery.Active := queryactive;
-      end;
-    except
-      on E: Exception do
-        SendLogException(Self.ClassName + '[' + Website + '].Commit.Error!',E);
+  queryactive := FQuery.Active;
+  try
+    if queryactive then FQuery.Close;
+    FTrans.CommitRetaining;
+    Result := True;
+  except
+    on E: Exception do
+    begin
+      SendLogException(Self.ClassName + '[' + Website + '].Commit.Error!', E);
+      Rollback;
     end;
+  end;
+
+  try
+    FQuery.Active := queryactive;
+  except
+    on E: Exception do
+      SendLogException(Self.ClassName + '[' + Website + '].Commit.Reopen.Error!', E);
   end;
 end;
 

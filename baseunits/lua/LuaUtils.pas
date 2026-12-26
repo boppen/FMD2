@@ -204,12 +204,8 @@ begin
 end;
 
 function luaToString(const L: Plua_State; const idx: Integer): String;
-var
-  slen: size_t;
-  P: PAnsiChar;
 begin
-  P := lua_tolstring(L, idx, @slen);
-  Result := P;
+  Result := lua_tostring(L, idx);
 end;
 
 function LuaToTypeString(const L: Plua_State; const idx: Integer): String;
